@@ -3,8 +3,10 @@ const CAMERA_MESSAGES = {
   NotFoundError: "没有找到摄像头，仍可点照片浏览。",
   NotReadableError: "摄像头可能被其他应用占用，关掉占用相机的应用后再试。",
   NotSupportedError: "请复制链接，用 Safari 或 Chrome 打开后再开启摄像头。",
+  CameraPermissionTimeoutError: "相机权限请求超时。请在浏览器的网站设置里允许摄像头，再试一次。",
   CameraPreviewError: "摄像头没有传来画面，请重新开启。",
   CameraModelError: "手势识别启动失败。可以重试，也可以点「展开照片」浏览。",
+  CameraModelTimeoutError: "手势识别加载超时。可以重试，也可以点「展开照片」直接浏览。",
 };
 
 const embeddedBrowser = /MicroMessenger|\bQQ\//i.test(navigator.userAgent);
@@ -59,7 +61,7 @@ export function installPhotoControls(tree, ray, point) {
     camera = start ? "pending" : "off";
     if (start) {
       tree.pointerBrowsing = false;
-      status.textContent = "请在浏览器弹窗里允许使用摄像头。";
+      status.textContent = "正在等待相机权限，请在浏览器提示里点「允许」。";
     }
     document.dispatchEvent(new CustomEvent("photo-camera-toggle", { detail: start }));
     refresh();
@@ -132,14 +134,15 @@ export function installPhotoControls(tree, ray, point) {
   document.addEventListener("photo-camera-status", ({ detail }) => {
     if (detail.preview) {
       camera = "loading";
-      status.textContent = "摄像头已开启，正在加载手势识别…";
+      status.textContent = "摄像头已开启，正在加载手势识别。第一次可能要几十秒。";
       refresh();
       return;
     }
     camera = detail.ready ? "ready" : "off";
     if (detail.ready) {
       status.textContent = "";
-    } else if (embeddedBrowser && ["NotAllowedError", "CameraPreviewError"].includes(detail.name)) {
+    } else if (embeddedBrowser &&
+               ["NotAllowedError", "CameraPermissionTimeoutError", "CameraPreviewError"].includes(detail.name)) {
       status.textContent = CAMERA_MESSAGES.NotSupportedError;
     } else {
       status.textContent = CAMERA_MESSAGES[detail.name] ?? "摄像头启动失败，仍可点照片浏览。";

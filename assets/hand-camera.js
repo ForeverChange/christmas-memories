@@ -3,10 +3,36 @@ export function isAppleMobile() {
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
+export function waitForCameraStep(operation, signal, timeoutMs, timeoutName) {
+  let timer;
+  let cancel;
+  const deadline = new Promise((_, reject) => {
+    cancel = () => reject(new DOMException("Camera startup canceled", "AbortError"));
+    if (signal.aborted) {
+      cancel();
+      return;
+    }
+    signal.addEventListener("abort", cancel, { once: true });
+    timer = setTimeout(() => {
+      reject(new DOMException("Camera startup step timed out", timeoutName));
+    }, timeoutMs);
+  });
+
+  return Promise.race([operation, deadline]).finally(() => {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  });
+}
+
 export function requestHandCamera() {
   const loading = new AbortController();
   let stream;
-  let stopped = false;
+
+  function stop() {
+    loading.abort();
+    stream?.getTracks().forEach(track => track.stop());
+    stream = undefined;
+  }
 
   async function open() {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -22,7 +48,7 @@ export function requestHandCamera() {
         frameRate: { ideal: phone ? 24 : 30 },
       },
     });
-    if (stopped) {
+    if (loading.signal.aborted) {
       capture.getTracks().forEach(track => track.stop());
       throw new DOMException("Camera request canceled", "AbortError");
     }
@@ -30,19 +56,14 @@ export function requestHandCamera() {
     return capture;
   }
 
-  const ready = open();
+  const ready = waitForCameraStep(open(), loading.signal, 18000, "CameraPermissionTimeoutError")
+    .catch(error => {
+      if (error.name === "CameraPermissionTimeoutError") stop();
+      throw error;
+    });
   // Permission can be refused before the preview component mounts.
   ready.catch(() => {});
-  return {
-    ready,
-    signal: loading.signal,
-    stop() {
-      stopped = true;
-      loading.abort();
-      stream?.getTracks().forEach(track => track.stop());
-      stream = undefined;
-    },
-  };
+  return { ready, signal: loading.signal, stop };
 }
 
 async function fetchTrackingBlob(url, type, signal) {
@@ -71,7 +92,7 @@ export async function loadHandModelAssets(modelUrl, wasmUrl, signal) {
   return [new Uint8Array(await model.arrayBuffer()), wasm];
 }
 
-export async function startCameraPreview(video, stream) {
+export function startCameraPreview(video, stream, signal) {
   video.defaultMuted = true;
   video.muted = true;
   video.autoplay = true;
@@ -79,17 +100,5 @@ export async function startCameraPreview(video, stream) {
   video.setAttribute("webkit-playsinline", "");
   video.srcObject = stream;
 
-  let timer;
-  try {
-    await Promise.race([
-      video.play(),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new DOMException(
-          "No video frames received", "CameraPreviewError"
-        )), 12000);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
+  return waitForCameraStep(video.play(), signal, 12000, "CameraPreviewError");
 }
