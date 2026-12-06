@@ -5,6 +5,7 @@ const CAMERA_MESSAGES = {
   NotSupportedError: "请复制链接，用 Safari 或 Chrome 打开后再开启摄像头。",
   CameraPermissionTimeoutError: "相机权限请求超时。请在浏览器的网站设置里允许摄像头，再试一次。",
   CameraPreviewError: "摄像头没有传来画面，请重新开启。",
+  CameraDownloadError: "手势文件下载中断。请点「开启摄像头」重试。",
   CameraModelError: "手势识别启动失败。可以重试，也可以点「展开照片」浏览。",
   CameraModelTimeoutError: "手势识别加载超时。可以重试，也可以点「展开照片」直接浏览。",
 };
@@ -134,7 +135,7 @@ export function installPhotoControls(tree, ray, point) {
   document.addEventListener("photo-camera-status", ({ detail }) => {
     if (detail.preview) {
       camera = "loading";
-      status.textContent = "摄像头已开启，正在加载手势识别。第一次可能要几十秒。";
+      status.textContent = detail.progress || "摄像头已开启，正在连接手势文件…";
       refresh();
       return;
     }
