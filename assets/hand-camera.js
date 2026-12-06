@@ -4,6 +4,7 @@ export function isAppleMobile() {
 }
 
 export function requestHandCamera() {
+  const loading = new AbortController();
   let stream;
   let stopped = false;
 
@@ -34,12 +35,40 @@ export function requestHandCamera() {
   ready.catch(() => {});
   return {
     ready,
+    signal: loading.signal,
     stop() {
       stopped = true;
+      loading.abort();
       stream?.getTracks().forEach(track => track.stop());
       stream = undefined;
     },
   };
+}
+
+async function fetchTrackingBlob(url, type, signal) {
+  if (typeof DecompressionStream === "function") {
+    try {
+      const response = await fetch(`${url}.gz`, { signal });
+      if (response.ok && response.body) {
+        const data = response.body.pipeThrough(new DecompressionStream("gzip"));
+        return await new Response(data, { headers: { "Content-Type": type } }).blob();
+      }
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+  }
+
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`Hand tracking download failed (${response.status})`);
+  return response.blob();
+}
+
+export async function loadHandModelAssets(modelUrl, wasmUrl, signal) {
+  const [model, wasm] = await Promise.all([
+    fetchTrackingBlob(modelUrl, "application/octet-stream", signal),
+    fetchTrackingBlob(wasmUrl, "application/wasm", signal),
+  ]);
+  return [new Uint8Array(await model.arrayBuffer()), wasm];
 }
 
 export async function startCameraPreview(video, stream) {
