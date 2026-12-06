@@ -47,6 +47,37 @@
 .photo-controls button:disabled { opacity: 0.65; cursor: progress; }
 .photo-camera-status:empty, .photo-camera-preview:empty { display: none; }
 
+.photo-camera-preview {
+  position: fixed;
+  z-index: 18;
+  bottom: 2rem;
+  left: 2rem;
+  width: min(22vw, 17.5rem);
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid #d4af3766;
+  border-radius: 0.4rem;
+  background: #141210;
+  pointer-events: none;
+}
+
+.photo-camera-preview > div,
+.photo-camera-preview video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 64rem) {
+  .photo-camera-preview {
+    top: max(7.5rem, calc(15vh + 4.75rem));
+    right: 0.75rem;
+    bottom: auto;
+    left: auto;
+    width: clamp(4.5rem, 19vw, 7.5rem);
+  }
+}
+
 .photo-music-source {
   display: block;
   margin-top: 0.35rem;

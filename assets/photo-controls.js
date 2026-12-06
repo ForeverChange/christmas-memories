@@ -1,9 +1,13 @@
 const CAMERA_MESSAGES = {
-  NotAllowedError: "摄像头权限未开启，仍可点照片浏览。",
+  NotAllowedError: "请在浏览器的网站设置里允许摄像头，再试一次。",
   NotFoundError: "没有找到摄像头，仍可点照片浏览。",
-  NotReadableError: "摄像头暂时无法使用，仍可点照片浏览。",
-  NotSupportedError: "当前浏览器无法开启摄像头，仍可点照片浏览。",
+  NotReadableError: "摄像头可能被其他应用占用，关掉占用相机的应用后再试。",
+  NotSupportedError: "请复制链接，用 Safari 或 Chrome 打开后再开启摄像头。",
+  CameraPreviewError: "摄像头没有传来画面，请重新开启。",
+  CameraModelError: "手势识别启动失败。可以重试，也可以点「展开照片」浏览。",
 };
+
+const embeddedBrowser = /MicroMessenger|\bQQ\//i.test(navigator.userAgent);
 
 export function installPhotoControls(tree, ray, point) {
   const toolbar = document.getElementById("photo-controls");
@@ -23,8 +27,7 @@ export function installPhotoControls(tree, ray, point) {
     document.body.toggleAttribute("data-photo-pointer", Boolean(tree.pointerBrowsing));
     browseButton.textContent = focused ? "返回照片" :
       scattered && tree.pointerBrowsing ? "收起照片" : "展开照片";
-    cameraButton.disabled = camera === "pending";
-    cameraButton.textContent = camera === "pending" ? "正在开启…" :
+    cameraButton.textContent = camera === "pending" || camera === "loading" ? "取消开启" :
       camera === "ready" ? tree.pointerBrowsing ? "切换到手势" : "关闭摄像头" :
       "开启摄像头";
   }
@@ -52,9 +55,12 @@ export function installPhotoControls(tree, ray, point) {
       refresh();
       return;
     }
-    const start = camera !== "ready";
+    const start = camera === "off";
     camera = start ? "pending" : "off";
-    if (start) tree.pointerBrowsing = false;
+    if (start) {
+      tree.pointerBrowsing = false;
+      status.textContent = "请在浏览器弹窗里允许使用摄像头。";
+    }
     document.dispatchEvent(new CustomEvent("photo-camera-toggle", { detail: start }));
     refresh();
   }
@@ -124,9 +130,20 @@ export function installPhotoControls(tree, ray, point) {
   browseButton.addEventListener("click", browse, options);
   cameraButton.addEventListener("click", changeCamera, options);
   document.addEventListener("photo-camera-status", ({ detail }) => {
+    if (detail.preview) {
+      camera = "loading";
+      status.textContent = "摄像头已开启，正在加载手势识别…";
+      refresh();
+      return;
+    }
     camera = detail.ready ? "ready" : "off";
-    status.textContent = detail.ready ? "" :
-      CAMERA_MESSAGES[detail.name] ?? "摄像头启动失败，仍可点照片浏览。";
+    if (detail.ready) {
+      status.textContent = "";
+    } else if (embeddedBrowser && ["NotAllowedError", "CameraPreviewError"].includes(detail.name)) {
+      status.textContent = CAMERA_MESSAGES.NotSupportedError;
+    } else {
+      status.textContent = CAMERA_MESSAGES[detail.name] ?? "摄像头启动失败，仍可点照片浏览。";
+    }
     refresh();
   }, options);
   stage.addEventListener("photo-memory-change", refresh, options);
