@@ -99,3 +99,13 @@
 .photo-pointer-stage { touch-action: none; }
 .photo-pointer-hint, [data-photo-pointer] .photo-gesture-hint { display: none; }
 [data-photo-pointer] .photo-pointer-hint { display: inline; }
+
+.live-video-source {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
