@@ -1,0 +1,50 @@
+.photo-memory {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(1rem, 4vh, 2.75rem));
+  z-index: 25;
+  width: fit-content;
+  max-width: min(90vw, 26rem);
+  margin-inline: auto;
+  padding: 0.55rem 1.05rem;
+  border: 1px solid #d4af3766;
+  border-radius: 0.375rem;
+  background: #1a1714ed;
+  color: #fae9c3;
+  font-family: "Noto Serif SC", "Songti SC", SimSun, serif;
+  font-size: clamp(0.875rem, 2.4vw, 1.0625rem);
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-align: center;
+  box-shadow: 0 4px 18px #0006;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.3rem);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease, visibility 180ms;
+}
+
+.photo-memory[data-visible] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition-duration: 320ms;
+}
+
+.photo-memory time {
+  white-space: nowrap;
+}
+
+.photo-memory time:not([hidden]) + span:not([hidden])::before {
+  content: "·";
+  display: inline-block;
+  margin-inline: 0.45em;
+  color: #d4af37;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-memory {
+    transform: none;
+    transition: none;
+  }
+}
